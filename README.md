@@ -1,3 +1,6 @@
+> [!WARNING]
+> **Archived. This project has moved to [agentsec-core](https://github.com/agentic-suite/agentsec-core)** (import tag `import/agenthalt`). This repository is archived and no longer maintained.
+
 <div align="center">
 
 # agenthalt
