@@ -7,8 +7,9 @@
 [![Status: planned](https://img.shields.io/badge/status-planned%20v0.1.0-orange)](docs/prd/README.md)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/agentic-suite/agentsec-agenthalt/badge)](https://scorecard.dev/viewer/?uri=github.com/agentic-suite/agentsec-agenthalt)
 
-**The universal agent kill-switch. One command composes a stop across the process tree, credentials, MCP
-gateway, and sandbox — preserves hash-chained evidence — and returns a proof that the stop happened.**
+**A composed kill switch for AI agents. One command stops an agent's whole process tree, cuts what the composed
+layers reach (credentials, MCP gateway, sandbox), preserves hash-chained evidence, and returns a proof of what
+stopped.**
 
 Part of the [agentic-suite](https://github.com/agentic-suite) — open-source, harness-agnostic security for AI agents.
 
@@ -20,6 +21,20 @@ Part of the [agentic-suite](https://github.com/agentic-suite) — open-source, h
 > the implementation has not shipped. Watch or star the repo to follow progress. · **License:** Apache-2.0
 
 ---
+
+## What v0.1.0 does, and what it needs
+
+Planned behaviour, not shipped. A layer that isn't deployed is reported, never skipped silently.
+
+| Capability | agenthalt alone | + agentkeys, agentwatch | + agentgate, agentseatbelt/agentkernel |
+|---|---|---|---|
+| Stop the process subtree | built-in, self-attested | same | third-party attested |
+| Revoke credentials | `unsupported` | agentkeys-issued grants | same |
+| Cut the MCP gateway | `unsupported` | `unsupported` | yes |
+| Cut network egress | built-in fallback on Linux as root; macOS `unsupported` until 0.3.0 | same | yes |
+| Evidence snapshot | process tree, connections | + trace window | same |
+| 09:01 readout | survivors, siblings; the rest `unavailable` | + queued work, downstream, compensation | same |
+| Expected receipt status | `partial-layer` | `partial-layer` | `complete` possible |
 
 ## Why
 
@@ -73,7 +88,11 @@ graph**, not a process:
 
 ## Quickstart
 
-> **Planned interface (v0.1.0).** The commands below are the documented contract; they are not yet runnable.
+> **Planned interface (v0.1.0).** The commands below are the documented contract. In this development build
+> `doctor`, `journal`, `status`, `lift`, `run`, `attach` and `halt`/`pause`/`quarantine`/`kill` run: a halt
+> blocks at the runtime choke and [freezes or kills enrolled processes](docs/reference/executors.md); on Linux as
+> root it also cuts their network. `kill` also revokes [declared agentkeys grants](docs/reference/executors.md#credentials). The gateway is
+> not yet covered, so the best outcome is `partial-layer` (exit 2). The remaining commands are reserved and exit `5`.
 
 ```sh
 pip install agentsec-agenthalt
@@ -95,6 +114,7 @@ agenthalt prove --receipt .agenthalt/receipts/hlt_01J.json
 
 | Command | Purpose |
 |---|---|
+| `agenthalt run` / `attach` | Launch an agent under the enrollment supervisor, or enroll a running one |
 | `agenthalt halt` | Raise a halt (`--agent` / `--session` / `--run` / `--all`, `--mode`) |
 | `agenthalt pause` / `quarantine` / `kill` | Mode shortcuts on the stop ladder |
 | `agenthalt resume` / `escalate` / `lift` | Resume a paused run, escalate a mode, lift a halt |
@@ -116,6 +136,8 @@ agenthalt prove --receipt .agenthalt/receipts/hlt_01J.json
 | `3` | Halt **failed** — blocking never established (see the manual fallback) |
 | `4` | Trigger **rejected** (auth / replay / scope ceiling / non-interactive) |
 | `5` | Usage / config error |
+
+When several outcomes apply, the worst wins: `3` > `1` > `2` > `0` (DD-39).
 
 ## The Receipt (proof-of-stop)
 
@@ -144,8 +166,8 @@ status meaning "probably stopped."
 ## Compatibility
 
 agenthalt is **harness-agnostic by construction** — containment happens at the process, credential, gateway, and
-sandbox layers, *below* the harness. It works for every harness the ecosystem can see, including one with
-**zero hook surface**.
+sandbox layers, *below* the harness. It applies to any harness whose processes it enrolls, including one with
+**zero hook surface**; the release compatibility table states which were exercised.
 
 | Tier | Harness / ecosystem | v0.1.0 |
 |---|---|---|
@@ -179,14 +201,20 @@ Full matrix: [PRD 19](docs/prd/19-harness-compatibility.md).
   test strategy, receipt schema, lineage, runbook, regulatory crosswalk, threat model, claims ledger,
   build-vs-integrate, battlecard, design-partner guide, drill catalogue, observability, CLI UX, privacy,
   performance budget, versioning.
-- **Architecture decisions** — [ADRs 0001–0008](docs/adr/README.md).
+- **Architecture decisions** — [ADRs 0001–0011](docs/adr/README.md).
+- **Design** — [per-milestone design docs](docs/design/README.md).
+- **Reference** — [CLI](docs/reference/cli.md) · [exit codes](docs/reference/exit-codes.md) ·
+  [configuration](docs/reference/configuration.md) · [journal format](docs/reference/journal-format.md) ·
+  [state layout](docs/reference/state-layout.md) · [halt store](docs/reference/halt-store.md) ·
+  [choke](docs/reference/choke.md).
+- **Developing agenthalt** — [development guide](docs/guides/development.md).
 - **Work breakdown** — [WBS v0.1.0 (M0–M13)](docs/wbs/v0.1.0/wbs-v0.1.0-index.md).
 - **Contributing** — [org guide](https://github.com/agentic-suite/.github/blob/main/CONTRIBUTING.md).
 - **Security** — [SECURITY.md](./SECURITY.md).
 
 ## The Ecosystem
 
-agenthalt is the **composed stop** in the [agentic-suite](https://github.com/agentic-suite). It owns no layer —
+agenthalt is the **composed stop** in the [agentic-suite](https://github.com/agentic-suite). It owns no layer beyond minimal stop-time fallbacks —
 it composes:
 
 | Tool | Role in a halt |

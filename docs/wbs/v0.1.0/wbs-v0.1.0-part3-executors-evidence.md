@@ -27,13 +27,13 @@ kill-trigger interface (capability-gated); the **adapter degradation matrix** (`
 
 | # | Task | Description | Deliverable | Acceptance | Issue | CUJ | Req |
 |---|---|---|---|---|---|---|---|
-| 4.D0 | **Design docs first** | Executor designs: revoke semantics, gateway terminate, kernel trigger, degradation matrix, signing model | docs | reviewed before code | #448 | — | — |
+| 4.D0 | **Design docs first** | Executor designs: revoke semantics, gateway terminate, kernel trigger, degradation matrix, signing model; closes open decisions #10 (verification-key publication) and #13 (self-attestation key custody) | docs | reviewed before code | #448 | — | — |
 | 4.1 | **Credential executor** (agentkeys) | Revoke every grant the subtree holds, incl. already-issued tokens where the issuer supports revocation; inventory of subtree grants | executor | revoke issued + confirmed; inventory complete | #449 | CUJ-5 | R1 |
 | 4.2 | Revoke confirmations + residual windows | `confirmed` vs `requested`; **unrevocable static keys reported with expiry windows** (never claimed revoked) | reporting | static key listed under `unrevocable_grants` | #450 | CUJ-5 | R1 |
 | 4.3 | **Gateway executor** (agentgate) | Session termination; refuses calls both directions; when absent, `unsupported` in ≤1 ms | executor | gateway refuses both directions; absent ⇒ unsupported | #451 | CUJ-6 | R1 |
 | 4.4 | Kernel executor interface (agentkernel) | Capability-gated eBPF kill-trigger wiring; degrades to `unsupported` where not deployed | interface | kill trigger wired where present; honest otherwise | #452 | — | R1 |
 | 4.5 | **Adapter degradation matrix** | `unsupported`/`failed` honesty → receipt `partial-layer`; no padding, no silent skip | matrix + logic | partial-layer reported, never hidden | #453 | — | R1 |
-| 4.6 | Enforcement-point signing keys | Per-adapter key model; confirmation signatures; rotation via the release attestation bundle | signing | confirmations verify against published keys | #454 | — | R1 |
+| 4.6 | Enforcement-point signing keys | Per-adapter key model; confirmation signatures; rotation via the release attestation bundle; the built-in OS executor signs with a separate key and labels `attestation: self` (DD-40) | signing | confirmations verify against published keys | #454 | — | R1 |
 | 4.T | Tests | Revoke + confirm, residual-window reporting, gateway both-directions, kernel degrade, degradation matrix, signature verification | tests | all new paths covered; coverage ≥ 95% | #455 | — | — |
 | 4.C | Coverage gate | Enforce coverage ≥ 95% on this milestone's modules | coverage report | ≥ 95%; no untested new path | #456 | — | — |
 | 4.L | Lint & type gate | `ruff` zero; `mypy --strict` clean | CI | zero violations | #457 | — | — |
@@ -42,12 +42,12 @@ kill-trigger interface (capability-gated); the **adapter degradation matrix** (`
 | 4.CI | Commit & push | On the feature branch | git | pushed | — | — | — |
 | 4.W | Update WBS | Checkpoint appended to the index Progress | WBS | checkpoint recorded | — | — | — |
 
-**Exit criteria**
+**Exit criteria** (4.3 and 4.4 ship the `unsupported` path only until `agentgate` and `agentkernel` exist, DD-57)
 
-- [ ] Design docs first · all tests pass · coverage ≥ 95% · lint strict clean · docs updated · committed+pushed
-- [ ] The composed stop cuts process + credentials + gateway + sandbox; unrevocable grants are reported honestly
-- [ ] An absent layer reports `unsupported` → receipt `partial-layer` (never a silent skip)
-- [ ] Confirmations are signed and verifiable
+- [x] Design docs first · all tests pass · coverage ≥ 95% · lint strict clean · docs updated · committed+pushed
+- [x] The composed stop cuts process + credentials + gateway + sandbox; unrevocable grants are reported honestly
+- [x] An absent layer reports `unsupported` → receipt `partial-layer` (never a silent skip)
+- [x] Confirmations are signed and verifiable
 
 ---
 
@@ -66,7 +66,7 @@ canary), **hash-chained** and timestamped, and exportable as an **offline-verifi
 
 | # | Task | Description | Deliverable | Acceptance | Issue | CUJ | Req |
 |---|---|---|---|---|---|---|---|
-| 5.D0 | **Design docs first** | Snapshot design: components, chain math, redaction pipeline, ordering, export bundle | docs | reviewed before code | #460 | — | — |
+| 5.D0 | **Design docs first** | Snapshot design: components, chain math, redaction pipeline, ordering, export bundle; closes open decisions #5 (retention + encryption) and #9 (remote anchoring) | docs | reviewed before code | #460 | — | — |
 | 5.1 | **Snapshot collector** | Trace window (agentwatch ref) + process tree (lineage) + open connections + credential inventory | collector | all four components captured | #461 | CUJ-8 | R3 |
 | 5.2 | Hash chain + timestamp + rotation anchor | `snapshot.json` + `chain.jsonl` (`seq`/`prev_hash`/`entry_hash`); anchored rotation (truncate-rebuild detectable) | chain | chain verifies; rotation anchors head | #462 | — | R3 |
 | 5.3 | **Redaction pipeline** + canary | Typed placeholders (`secret:<kind>[redacted ×n]`), redact-**before**-persistence; **canary test** proves zero raw secrets land | redaction | canary absent from snapshot + export; placeholder present | #463 | — | R3 |

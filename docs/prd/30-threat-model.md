@@ -74,6 +74,10 @@ authorization state.
    with post-halt refused-call activity).
 5. **Evidence exfiltration** (A4 → snapshot): the snapshot is a map of the incident, redacted by default and
    access-controlled; *residual:* retention window trade-off (configurable).
+6. **Remote listener abuse** (A4 → `haltd` webhook/PagerDuty/Slack endpoints): a network-facing control plane.
+   Localhost bind by default; remote listeners opt-in, authenticated, rate-limited, capped at `max_scope: agent`;
+   a listener crash never affects local halts or the choke. *Residual:* a stolen HMAC key can halt agents in its
+   scope until rotation (journaled, `lift`-able) (RK-24).
 
 ## Mitigation → test mapping (every mitigation is a shipped test)
 
@@ -94,6 +98,11 @@ authorization state.
 
 - **Below-the-layers compromise** (rootkits, kernel implants): out of agenthalt's reach; the readout names the
   uncovered routes; agentkernel's eBPF layer is the ecosystem's partial answer where deployed.
+- **Same-OS-user access (without `--user`):** unless the agent is launched with `agenthalt run --user` (opt-in,
+  DD-46), it runs as the same OS user as agenthalt and could open the `0600` store file and the lineage adapter
+  keys. Store changes are committed to the hash-chained journal and lineage heads are checkpointed there, so
+  out-of-band edits are detected; an agent holding the keys could still forge new edges. `--user` removes the
+  access itself (DD-44).
 - **A colluding boundary-2 component** can sign one lie until cross-layer contradiction catches it; the
   self-halt pack documents the detection window honestly.
 - **Physical-console access** defeats everything local; the panic key is *for* the person at the console.

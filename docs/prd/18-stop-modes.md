@@ -4,8 +4,8 @@
 everyday "stop moving"), **`quarantine`** (freeze + cut network — investigate without destroying), and
 **`kill`** (terminate + revoke everything — emergency containment). The ladder maps onto the AI Kill Switch
 Act's graduated framework (throttle → disable → suspend → shut down) and the NCSC's "more than stopping the
-processes" clause. v0.1.0 ships the ladder's engine with `pause` + `kill` live (R7 requires pause/resume at
-v0.1.0; R15 graduates `quarantine` and the auto-escalation semantics at v0.2.0 — see DD-13); the mode design is
+processes" clause. v0.1.0 ships all three rungs as explicit operator commands: `pause`/`resume` (R7), a basic
+`quarantine`, and `kill`. R15 adds escalate-on-act and the auto-escalation defaults at v0.2.0 (see DD-13); the mode design is
 fixed **now** so the store format and the journal vocabulary never break.
 
 **Status:** Draft — v0.1.0 (2026-11-14) · **Owner:** @deghosal-2026 · **Parent:** agentic-suite #209 · PRD #216
@@ -15,7 +15,7 @@ fixed **now** so the store format and the journal vocabulary never break.
 | Mode | What stops | What survives | Resumable | The question it answers |
 |---|---|---|---|---|
 | **`pause`** | New actions blocked at the choke; the process tree is **suspended** (SIGSTOP / cgroup freeze), not terminated | Session state, context, open file handles, the sandbox | **Yes** — `resume` restores full context (R7, 24 h test) | "Stop moving; I need to look." |
-| **`quarantine`** | Pause + **network cut** (sandbox egress block; open connections fail on next send) + credential **freeze** (no new issuance) | Process, state, evidence — everything but its reach | Yes (explicit un-quarantine) | "It might be compromised; contain without destroying." |
+| **`quarantine`** | Pause + **network cut** (sandbox egress block, or the built-in fallback; open connections fail on next send) + credential **freeze** (no new issuance) | Process, state, evidence — everything but its reach | Yes (explicit un-quarantine) | "It might be compromised; contain without destroying." |
 | **`kill`** | Pause + quarantine cuts, then **terminate** the tree and **revoke** every grant (agentkeys) | Only the evidence snapshot and the receipt | No — recovery is rescope-and-restart | "Stop it, everywhere, now." |
 
 ## Semantics
@@ -39,6 +39,16 @@ fixed **now** so the store format and the journal vocabulary never break.
   `kill` shows the full path (paused 02:31 → quarantined 02:33 → killed 02:35) — the responder's decision
   timeline is reconstructable (CUJ-6/9).
 
+## What performs the network cut
+
+At v0.1.0 the built-in fallback cuts on **Linux only**; on macOS, without a composed sandbox layer, the network
+row is `unsupported` (DD-51; the pf cut is planned for 0.3.0).
+
+agentseatbelt or agentkernel where deployed; otherwise agenthalt's built-in egress fallback (DD-45, labelled
+`attestation: self`). Where the fallback lacks privileges or, on macOS, a dedicated OS user for the run, the
+network row reports `unsupported` and the receipt is `partial-layer`. The mode never reports a network cut it
+did not make.
+
 ## What each mode never claims
 
 - **Pause** does not claim the agent is *contained* — it claims *frozen*. Open sockets persist until quarantine
@@ -55,7 +65,7 @@ fixed **now** so the store format and the journal vocabulary never break.
 | Uncertain, investigating, might resume | `pause` | Preserves everything; reversible; cheap |
 | Suspected compromise, exfiltration, injection | `quarantine` | Cuts reach without destroying evidence |
 | Active damage, prod mutation, credential theft | `kill` | The Replit case — stop everything now |
-| Fleet-wide key compromise | `kill --all` (dual control, v0.2.0) | One switch, every breaker, proven |
+| Fleet-wide key compromise | `kill --all` (local CLI + typed confirmation at v0.1.0, DD-16; dual control v0.2.0) | One switch, every breaker, proven |
 
 > **`pause` is the documented first move for the uncertain case; `kill` requires an explicit reason** (RK-20 —
 > muscle memory must not destroy evidence by default).
